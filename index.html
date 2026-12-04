@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CS2 Tracker</title>
+    <style>
+        :root {
+            --bg: #0d0f12;
+            --card: #161a20;
+            --card-raised: #1c2129;
+            --border: #262c36;
+            --text: #e6e8eb;
+            --muted: #8b93a1;
+            --win: #4ade80;
+            --loss: #f87171;
+            --tie: #9ca3af;
+            --rank-color: #b0c3d9; /* set from the rating by the script */
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 24px;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* ---------- Header ---------- */
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 24px;
+        }
+
+        .rating {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        /* CS2-style slanted Premier badge */
+        .rating-badge {
+            transform: skewX(-12deg);
+            background: linear-gradient(90deg, color-mix(in srgb, var(--rank-color) 22%, #0d0f12), #14181e);
+            border-left: 6px solid var(--rank-color);
+            padding: 6px 22px 6px 18px;
+            border-radius: 3px;
+            box-shadow: 0 0 18px color-mix(in srgb, var(--rank-color) 25%, transparent);
+        }
+
+        .rating-value {
+            display: inline-block;
+            transform: skewX(12deg);
+            color: var(--rank-color);
+            font-size: 34px;
+            font-weight: 700;
+            font-style: italic;
+            letter-spacing: 0.5px;
+        }
+
+        /* CS2 shows the last three digits smaller: 5,343 */
+        .rating-value small {
+            font-size: 22px;
+        }
+
+        .rating-label {
+            color: var(--muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            line-height: 1.5;
+        }
+
+        .rating-label strong {
+            display: block;
+            color: var(--text);
+            font-size: 15px;
+            letter-spacing: 0.5px;
+            text-transform: none;
+        }
+
+        /* Rank-up / relegation game indicator next to the badge */
+        .rank-game {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px 6px 8px;
+            border: 1px solid var(--game-color);
+            border-radius: 999px;
+            background: color-mix(in srgb, var(--game-color) 14%, transparent);
+            color: var(--game-color);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+            animation: rank-pulse 2s ease-in-out infinite;
+        }
+
+        .rank-game.show { display: flex; }
+
+        .rank-game svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        .rank-game.down svg { transform: rotate(180deg); }
+
+        .rank-game small {
+            display: block;
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: 400;
+            letter-spacing: 0.5px;
+            text-transform: none;
+        }
+
+        @keyframes rank-pulse {
+            0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--game-color) 0%, transparent); }
+            50% { box-shadow: 0 0 14px 2px color-mix(in srgb, var(--game-color) 45%, transparent); }
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        #updated {
+            color: var(--muted);
+            font-size: 13px;
+            text-align: right;
+        }
+
+        #error {
+            color: var(--loss);
+            font-size: 13px;
+        }
+
+        button {
+            background: var(--card-raised);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 9px 16px;
+            font: inherit;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        button:hover { border-color: var(--muted); }
+
+        /* ---------- Cards ---------- */
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 16px;
+            align-items: start;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 18px;
+        }
+
+        .card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 14px;
+        }
+
+        .card-head h2 {
+            margin: 0;
+            font-size: 18px;
+        }
+
+        .since {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .stat {
+            background: var(--card-raised);
+            border-radius: 8px;
+            padding: 10px 12px;
+        }
+
+        .stat-label {
+            color: var(--muted);
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-value {
+            font-size: 22px;
+            font-weight: 700;
+            margin-top: 2px;
+        }
+
+        .stat-sub {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .pos { color: var(--win); }
+        .neg { color: var(--loss); }
+
+        /* ---------- Game list ---------- */
+        .games {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .games li {
+            display: grid;
+            grid-template-columns: 1fr auto 56px;
+            gap: 12px;
+            align-items: center;
+            padding: 8px 12px;
+            background: var(--card-raised);
+            border-left: 3px solid var(--tie);
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .games li.win { border-left-color: var(--win); }
+        .games li.loss { border-left-color: var(--loss); }
+
+        .games .result { font-weight: 600; }
+        .games li.win .result, .games li.win .change { color: var(--win); }
+        .games li.loss .result, .games li.loss .change { color: var(--loss); }
+        .games li.tie .result, .games li.tie .change { color: var(--tie); }
+
+        .games .score {
+            color: var(--muted);
+            font-weight: 400;
+            margin-left: 6px;
+        }
+
+        .games .change {
+            text-align: right;
+            font-weight: 700;
+        }
+
+        .games .empty {
+            display: block;
+            background: none;
+            border: none;
+            color: var(--muted);
+            padding: 8px 0;
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div class="rating">
+            <div class="rating-badge">
+                <span class="rating-value" id="rating">—</span>
+            </div>
+            <div class="rating-label">
+                Premier rating
+                <strong>CS2 Tracker</strong>
+            </div>
+            <div class="rank-game" id="rank-game">
+                <!-- double chevron, pointing up (rotated for relegation) -->
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="5 12 12 5 19 12" />
+                    <polyline points="5 19 12 12 19 19" />
+                </svg>
+                <div>
+                    <span id="rank-game-title"></span>
+                    <small id="rank-game-sub"></small>
+                </div>
+            </div>
+        </div>
+
+        <div class="header-right">
+            <div>
+                <div id="updated">Pulling Tracker Data...</div>
+                <div id="error"></div>
+            </div>
+            <button id="new-session">New Session</button>
+        </div>
+    </header>
+
+    <main class="cards">
+        <section class="card">
+            <div class="card-head">
+                <h2>Session</h2>
+                <span class="since" id="session-since"></span>
+            </div>
+            <div class="stats">
+                <div class="stat"><div class="stat-label">+/-</div><div class="stat-value" id="session-delta">—</div></div>
+                <div class="stat"><div class="stat-label">Record</div><div class="stat-value" id="session-record">—</div></div>
+                <div class="stat"><div class="stat-label">K/D</div><div class="stat-value" id="session-kd">—</div><div class="stat-sub" id="session-kills"></div></div>
+            </div>
+            <ul class="games" id="session-games"></ul>
+        </section>
+
+        <section class="card">
+            <div class="card-head">
+                <h2>Today</h2>
+                <span class="since" id="day-since"></span>
+            </div>
+            <div class="stats">
+                <div class="stat"><div class="stat-label">+/-</div><div class="stat-value" id="day-delta">—</div></div>
+                <div class="stat"><div class="stat-label">Record</div><div class="stat-value" id="day-record">—</div></div>
+                <div class="stat"><div class="stat-label">K/D</div><div class="stat-value" id="day-kd">—</div><div class="stat-sub" id="day-kills"></div></div>
+            </div>
+            <ul class="games" id="day-games"></ul>
+        </section>
+
+        <section class="card">
+            <div class="card-head">
+                <h2>Month</h2>
+                <span class="since" id="month-since"></span>
+            </div>
+            <div class="stats">
+                <div class="stat"><div class="stat-label">+/-</div><div class="stat-value" id="month-delta">—</div></div>
+                <div class="stat"><div class="stat-label">Record</div><div class="stat-value" id="month-record">—</div></div>
+                <div class="stat"><div class="stat-label">K/D</div><div class="stat-value" id="month-kd">—</div><div class="stat-sub" id="month-kills"></div></div>
+            </div>
+            <ul class="games" id="month-games"></ul>
+        </section>
+    </main>
+
+    <script>
+        const STEAM_ID = "76561198965494134"; // Your steam ID
+        const API_BASE = "https://api-public.cs-prod.leetify.com/v3";
+        const PROFILE_URL = `${API_BASE}/profile?steam64_id=${STEAM_ID}`;
+        const MATCHES_URL = `${API_BASE}/profile/matches?steam64_id=${STEAM_ID}`;
+        const REFRESH_MS = 90 * 1000;
+        const DAY_RESET_HOUR = 4;   // day (and month) roll over at 4 AM local time
+        const PREMIER_RANK_TYPE = 11; // Leetify's rank_type for Premier
+
+        // CS2 Premier rating colors, by tier.
+        const RANK_COLORS = [
+            { min: 30000, color: "#ffd700", name: "gold" },
+            { min: 25000, color: "#eb4b4b", name: "red" },
+            { min: 20000, color: "#f03cff", name: "pink" },
+            { min: 15000, color: "#c166ff", name: "purple" },
+            { min: 10000, color: "#6a7dff", name: "blue" },
+            { min: 5000, color: "#8cc6ff", name: "light blue" },
+            { min: 0, color: "#b0c3d9", name: "gray" },
+        ];
+
+        const el = id => document.getElementById(id);
+        const updatedEl = el("updated");
+        const errorEl = el("error");
+
+        // A new session starts every time the page loads, and again on each button click.
+        let sessionStart = new Date();
+        let lastSuccess = null;
+
+        async function fetchJson(url) {
+            const response = await fetch(url);
+            if (!response.ok) {
+                throw new Error(`Leetify returned status ${response.status}`);
+            }
+            return await response.json();
+        }
+
+        // Today at 4 AM, or yesterday at 4 AM if it isn't 4 AM yet.
+        function getDayStart() {
+            const now = new Date();
+            const start = new Date(now);
+            start.setHours(DAY_RESET_HOUR, 0, 0, 0);
+            if (now < start) {
+                start.setDate(start.getDate() - 1);
+            }
+            return start;
+        }
+
+        // The 1st of this month at 4 AM, or of last month if that hasn't happened yet.
+        function getMonthStart() {
+            const now = new Date();
+            const start = new Date(now.getFullYear(), now.getMonth(), 1, DAY_RESET_HOUR);
+            if (now < start) {
+                start.setMonth(start.getMonth() - 1);
+            }
+            return start;
+        }
+
+        // Combine both endpoints into one list of Premier matches, newest first.
+        // From /profile: rank (rating AFTER the match), outcome, rank_type.
+        // From /profile/matches: your kills and deaths.
+        function buildMatches(profile, matchDetails) {
+            const killsById = new Map();
+            for (const match of matchDetails) {
+                const me = match.stats.find(s => s.steam64_id === STEAM_ID);
+                if (me) {
+                    killsById.set(match.id, { kills: me.total_kills, deaths: me.total_deaths });
+                }
+            }
+
+            const matches = profile.recent_matches
+                .filter(m => m.rank_type === PREMIER_RANK_TYPE)
+                .map(m => ({
+                    finishedAt: new Date(m.finished_at),
+                    map: m.map_name,
+                    score: m.score, // [your team, other team]
+                    outcome: m.outcome,
+                    rank: m.rank,
+                    kd: killsById.get(m.id) || null,
+                }))
+                .sort((a, b) => b.finishedAt - a.finishedAt);
+
+            // Rating change for each game = its rating minus the previous game's.
+            // Unknown if either rating is hidden (0) or there's no earlier game.
+            // Also unknown if it contradicts the result (a loss that gained rating):
+            // that means Leetify is missing a game in between.
+            matches.forEach((m, i) => {
+                const prev = matches[i + 1];
+                let change = (prev && prev.rank > 0 && m.rank > 0) ? m.rank - prev.rank : null;
+                if ((m.outcome === "win" && change < 0) || (m.outcome === "loss" && change > 0)) {
+                    change = null;
+                }
+                m.change = change;
+            });
+
+            return matches;
+        }
+
+        function getStatsSince(matches, since) {
+            const inPeriod = matches.filter(m => m.finishedAt >= since);
+            const lastBefore = matches.find(m => m.finishedAt < since);
+
+            // Rating change = rating after the newest match in the period
+            //               - rating after the last match before the period.
+            // A rank of 0 means Leetify had no visible rating for that match.
+            let delta;
+            if (inPeriod.length === 0) {
+                delta = 0;
+            } else if (!lastBefore || lastBefore.rank <= 0 || inPeriod[0].rank <= 0) {
+                delta = null; // can't tell
+            } else {
+                delta = inPeriod[0].rank - lastBefore.rank;
+            }
+
+            let kills = 0, deaths = 0;
+            for (const m of inPeriod) {
+                if (m.kd) {
+                    kills += m.kd.kills;
+                    deaths += m.kd.deaths;
+                }
+            }
+
+            return {
+                games: inPeriod.slice(0, 10),
+                matches: inPeriod.length,
+                delta,
+                wins: inPeriod.filter(m => m.outcome === "win").length,
+                losses: inPeriod.filter(m => m.outcome === "loss").length,
+                ties: inPeriod.filter(m => m.outcome === "tie").length,
+                kills,
+                deaths,
+            };
+        }
+
+        function formatDelta(n) {
+            if (n === null) return "—";
+            if (n === 0) return "±0";
+            return n > 0 ? `+${n.toLocaleString()}` : `−${Math.abs(n).toLocaleString()}`;
+        }
+
+        // "de_dust2" -> "Dust2"
+        function formatMap(name) {
+            const short = name.replace(/^de_/, "");
+            return short.charAt(0).toUpperCase() + short.slice(1);
+        }
+
+        function formatTime(date) {
+            return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        }
+
+        // Shows the rating like CS2 does: big thousands, smaller last three digits.
+        function renderRating(rating) {
+            const ratingEl = el("rating");
+            if (!rating) {
+                ratingEl.textContent = "—";
+                el("rank-game").className = "rank-game";
+                return;
+            }
+            const tier = RANK_COLORS.find(t => rating >= t.min);
+            document.documentElement.style.setProperty("--rank-color", tier.color);
+            renderRankGame(rating);
+
+            const thousands = Math.floor(rating / 1000);
+            const rest = String(rating % 1000).padStart(3, "0");
+            ratingEl.replaceChildren(
+                document.createTextNode(thousands > 0 ? String(thousands) : ""),
+                Object.assign(document.createElement("small"), {
+                    textContent: thousands > 0 ? `,${rest}` : String(rating),
+                })
+            );
+        }
+
+        // At exactly a tier boundary (5,000, 10,000, ...) the next game is a relegation game.
+        // One point below a boundary (4,999, 9,999, ...) it's a rank-up game.
+        // Only boundaries where the color actually changes count (up to 30,000).
+        function renderRankGame(rating) {
+            const box = el("rank-game");
+            const boundaries = RANK_COLORS.map(t => t.min).filter(min => min > 0);
+            const colorAt = r => RANK_COLORS.find(t => r >= t.min).color;
+            const nameAt = r => RANK_COLORS.find(t => r >= t.min).name;
+
+            let kind = null, boundary = null;
+            if (boundaries.includes(rating)) {
+                kind = "down";
+                boundary = rating;
+            } else if (boundaries.includes(rating + 1)) {
+                kind = "up";
+                boundary = rating + 1;
+            }
+
+            if (!kind) {
+                box.className = "rank-game";
+                return;
+            }
+
+            if (kind === "up") {
+                box.style.setProperty("--game-color", colorAt(boundary));
+                el("rank-game-title").textContent = "Rank-up game";
+                el("rank-game-sub").textContent = `Win to reach ${nameAt(boundary)}`;
+            } else {
+                box.style.setProperty("--game-color", colorAt(boundary - 1));
+                el("rank-game-title").textContent = "Relegation game";
+                el("rank-game-sub").textContent = `Lose and drop to ${nameAt(boundary - 1)}`;
+            }
+            box.className = `rank-game show ${kind}`;
+        }
+
+        function renderGames(games, listId) {
+            const list = el(listId);
+            list.replaceChildren();
+
+            if (games.length === 0) {
+                const li = document.createElement("li");
+                li.className = "empty";
+                li.textContent = "No games yet";
+                list.appendChild(li);
+                return;
+            }
+
+            for (const g of games) {
+                const li = document.createElement("li");
+                li.className = g.outcome; // "win", "loss" or "tie"
+
+                const map = document.createElement("span");
+                map.textContent = formatMap(g.map);
+
+                const result = document.createElement("span");
+                result.className = "result";
+                result.textContent = { win: "Win", loss: "Loss", tie: "Tie" }[g.outcome] || g.outcome;
+                if (g.score) {
+                    const score = document.createElement("span");
+                    score.className = "score";
+                    score.textContent = `${g.score[0]}–${g.score[1]}`;
+                    result.appendChild(score);
+                }
+
+                const change = document.createElement("span");
+                change.className = "change";
+                change.textContent = g.change === null ? "?" : formatDelta(g.change);
+                if (g.change === null) {
+                    change.title = "Unknown: Leetify is probably missing a game before this one";
+                }
+
+                li.append(map, result, change);
+                list.appendChild(li);
+            }
+        }
+
+        function render(stats, prefix, sinceText) {
+            el(`${prefix}-since`).textContent = sinceText;
+
+            const deltaEl = el(`${prefix}-delta`);
+            deltaEl.textContent = formatDelta(stats.delta);
+            deltaEl.className = "stat-value" + (stats.delta > 0 ? " pos" : stats.delta < 0 ? " neg" : "");
+
+            el(`${prefix}-record`).textContent =
+                stats.ties > 0 ? `${stats.wins}–${stats.losses}–${stats.ties}` : `${stats.wins}–${stats.losses}`;
+
+            if (stats.matches === 0) {
+                el(`${prefix}-kd`).textContent = "—";
+                el(`${prefix}-kills`).textContent = "";
+            } else {
+                const ratio = stats.deaths === 0 ? stats.kills : stats.kills / stats.deaths;
+                el(`${prefix}-kd`).textContent = ratio.toFixed(2);
+                el(`${prefix}-kills`).textContent = `${stats.kills} K / ${stats.deaths} D`;
+            }
+
+            renderGames(stats.games, `${prefix}-games`);
+        }
+
+        async function main() {
+            try {
+                const [profile, matchDetails] = await Promise.all([
+                    fetchJson(PROFILE_URL),
+                    fetchJson(MATCHES_URL),
+                ]);
+                const matches = buildMatches(profile, matchDetails);
+
+                renderRating(profile.ranks.premier);
+
+                const dayStart = getDayStart();
+                const monthStart = getMonthStart();
+                const monthName = monthStart.toLocaleDateString([], { month: "short", day: "numeric" });
+
+                render(getStatsSince(matches, sessionStart), "session", `Since ${formatTime(sessionStart)}`);
+                render(getStatsSince(matches, dayStart), "day", `Since ${formatTime(dayStart)}`);
+                render(getStatsSince(matches, monthStart), "month", `Since ${monthName}, ${formatTime(monthStart)}`);
+
+                lastSuccess = new Date();
+                updatedEl.textContent = `Updated ${formatTime(lastSuccess)}`;
+                errorEl.textContent = "";
+            } catch (error) {
+                console.error(error);
+                const reason = error.message.includes("429")
+                    ? "Leetify is rate limiting requests, will retry"
+                    : error.message;
+                // Keep the last good numbers on screen.
+                errorEl.textContent = "Oopsie Poopsie: " + reason;
+                if (!lastSuccess) {
+                    updatedEl.textContent = "";
+                }
+            }
+        }
+
+        el("new-session").addEventListener("click", () => {
+            sessionStart = new Date();
+            main();
+        });
+
+        main();
+        setInterval(main, REFRESH_MS);
+    </script>
+</body>
+
+</html>
