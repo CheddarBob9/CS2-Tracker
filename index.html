@@ -351,6 +351,7 @@
     <script>
         const STEAM_ID = "76561198965494134"; // Your steam ID
         const API_BASE = "https://api-public.cs-prod.leetify.com/v3";
+        const API_KEY = "d787b0a7-1d00-4475-a146-7cfdc315b787";
         const PROFILE_URL = `${API_BASE}/profile?steam64_id=${STEAM_ID}`;
         const MATCHES_URL = `${API_BASE}/profile/matches?steam64_id=${STEAM_ID}`;
         const REFRESH_MS = 90 * 1000;
@@ -377,7 +378,9 @@
         let lastSuccess = null;
 
         async function fetchJson(url) {
-            const response = await fetch(url);
+            const response = await fetch(url, {
+                headers: { "Authorization": `Bearer ${API_KEY}` }
+            });
             if (!response.ok) {
                 throw new Error(`Leetify returned status ${response.status}`);
             }
